@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from cobsquay.berth.service import list_berths
 from cobsquay.hoist.service import HoistService
+from cobsquay.lineperf.gate import gate_states_for_all_berths
 from cobsquay.routes_auth import require_user
 
 router = APIRouter(prefix="/api/hoist", tags=["hoist"])
@@ -64,4 +65,9 @@ def formal(body: FormalBody, user=Depends(require_user)):
 
 @router.get("/formal")
 def formal_list(berth_id: int | None = None, _user=Depends(require_user)):
-    return {"items": _svc.list_formal(berth_id)}
+    return {
+        "items": _svc.list_formal(berth_id),
+        # 交割册页的齐套灯与线速板/灯接口同源（刀14），杜绝册面假绿。
+        "kit_lamps": gate_states_for_all_berths(),
+        "selected_path": "A",
+    }

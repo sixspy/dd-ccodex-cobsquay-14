@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS lineperf_samples (
     budget_bps REAL NOT NULL,
     stable INTEGER NOT NULL,
     kit_green INTEGER NOT NULL DEFAULT 0,
+    sample_ref TEXT,
     sampled_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -127,12 +128,20 @@ CREATE TABLE IF NOT EXISTS hoist_audit (
 """
 
 
+def _ensure_columns(conn: sqlite3.Connection) -> None:
+    """为早期数据库补充后加列（SQLite 不支持 IF NOT EXISTS 的 ADD COLUMN）。"""
+    existing = {r["name"] for r in conn.execute("PRAGMA table_info(lineperf_samples)").fetchall()}
+    if "sample_ref" not in existing:
+        conn.execute("ALTER TABLE lineperf_samples ADD COLUMN sample_ref TEXT")
+
+
 def migrate(conn: sqlite3.Connection | None = None) -> None:
     own = conn is None
     if own:
         conn = connect()
     assert conn is not None
     conn.executescript(SCHEMA)
+    _ensure_columns(conn)
     if own:
         conn.commit()
         conn.close()

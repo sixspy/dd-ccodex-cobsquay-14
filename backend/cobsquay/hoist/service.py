@@ -7,6 +7,13 @@ from typing import Any
 from cobsquay import db
 from cobsquay.berth.service import BerthService
 from cobsquay.hoist.pipeline import build_stuffed_frame, parse_payload_input, verify_roundtrip
+from cobsquay.lineperf.gate import (
+    FORMAL_ERROR_LINE_BUDGET,
+    REFUSE_CODE_LINE_BUDGET,
+    delivery_blocked,
+    gate_state_for_berth,
+    refusal_text_for,
+)
 from cobsquay.stuffing.cobs import cobs_decode
 from cobsquay.stuffing.slip import slip_decode
 
@@ -118,6 +125,38 @@ class HoistService:
                     ),
                 )
                 return {"ok": False, "error": "frame_decode_fail", "refused": True}
+            # 刀14 甲路径主闸门：线速还在预算线外时，齐套灯不绿，正式吊次册
+            # 必须拒绝收下这一班交割；拒帧廊留痕，三面共用同一 gate 投影。
+            kit = gate_state_for_berth(feed["berth_id"], conn=conn)
+            if delivery_blocked(kit):
+                reason_text = refusal_text_for(kit)
+                conn.execute(
+                    """
+                    INSERT INTO refuse_frames (source, frame_hex, reason_code, reason_text)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (
+                        f"feed:{feed_id}",
+                        feed["stuffed_hex"],
+                        REFUSE_CODE_LINE_BUDGET,
+                        reason_text,
+                    ),
+                )
+                BerthService(conn).audit(
+                    "formal_reject_line_budget",
+                    f"feed={feed_id} berth={feed['berth_id']} "
+                    f"bps={kit['bps']:g} budget={kit['budget_bps']:g} "
+                    f"sample={kit['sample_id']} ref={kit['sample_ref']}",
+                    actor,
+                )
+                return {
+                    "ok": False,
+                    "error": FORMAL_ERROR_LINE_BUDGET,
+                    "refused": True,
+                    "reason_code": REFUSE_CODE_LINE_BUDGET,
+                    "reason_text": reason_text,
+                    "kit": kit,
+                }
             seq = BerthService(conn).next_sequence(feed["berth_id"])
             conn.execute(
                 """
@@ -136,10 +175,10 @@ class HoistService:
             )
             BerthService(conn).audit(
                 "formal_commit",
-                f"feed={feed_id} seq={seq} ver={ver['label']}",
+                f"feed={feed_id} seq={seq} ver={ver['label']} kit={kit['verdict']}",
                 actor,
             )
-        return {"ok": True, "sequence_no": seq, "version": ver["label"]}
+        return {"ok": True, "sequence_no": seq, "version": ver["label"], "kit": kit}
 
     def list_formal(self, berth_id: int | None = None) -> list[dict[str, Any]]:
         q = """

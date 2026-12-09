@@ -31,6 +31,7 @@ class RefuseService:
             "missing_end": "缺END",
             "esc_truncated": "ESC半截",
             "tail_garbage": "尾垃圾",
+            "line_budget_over": "线速越阈·禁交割",
         }
         return mapping.get(code, "拒收")
 

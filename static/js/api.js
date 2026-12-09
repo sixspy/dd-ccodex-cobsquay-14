@@ -89,6 +89,10 @@
       const q = berthId ? "?berth_id=" + berthId : "";
       return request("/api/lineperf/board" + q);
     },
+    lineKit(berthId) {
+      const q = berthId ? "?berth_id=" + encodeURIComponent(berthId) : "";
+      return request("/api/lineperf/kit" + q);
+    },
     lineSample(body) {
       return request("/api/lineperf/sample", { method: "POST", body: body });
     },

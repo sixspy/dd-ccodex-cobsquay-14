@@ -12,6 +12,7 @@ REASONS: dict[str, dict[str, str]] = {
     "tail_garbage": {"label": "帧尾垃圾", "severity": "medium"},
     "empty_frame": {"label": "空帧", "severity": "low"},
     "bad_hex": {"label": "十六进制非法", "severity": "low"},
+    "line_budget_over": {"label": "线速预算越阈·禁标齐套绿", "severity": "high"},
 }
 
 
